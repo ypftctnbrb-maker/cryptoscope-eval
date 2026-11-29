@@ -86,3 +86,25 @@ test('429 after a successful request stops further paced dispatch', async () => 
   assert.equal(calls, 2);
   assert.deepEqual(report.attempts.map(a => a.outcome), ['valid', 'rate-limit']);
 });
+
+test('connectivity sends exactly one request without numerical quota evidence', async () => {
+  const { rpmRemaining, tpmRemaining, rpdRemaining, ...unbilled } = evidence;
+  let calls = 0;
+  const report = await runGeminiG0({ ...config, evidence: unbilled, connectivityOnly: true,
+    sleep: () => assert.fail('single request must not sleep'),
+    transport: async () => { if (++calls !== 1) throw Error('unexpected retry'); return success(); } });
+  assert.equal(calls, 1);
+  assert.equal(report.valid, 1);
+  assert.equal(report.attempts[0].status, 200);
+  assert.deepEqual(report.attempts[0].response.metrics, fixture);
+  await assert.rejects(runGeminiG0({ ...config, evidence: { ...unbilled, billingLinked: true },
+    connectivityOnly: true, transport: () => assert.fail('billing must stop transport') }), /gate/);
+});
+
+test('single connectivity request records 429 without retry', async () => {
+  let calls = 0;
+  const report = await runGeminiG0({ ...config, connectivityOnly: true,
+    transport: async () => { calls++; return { status: 429 }; } });
+  assert.equal(calls, 1);
+  assert.equal(report.attempts[0].outcome, 'rate-limit');
+});

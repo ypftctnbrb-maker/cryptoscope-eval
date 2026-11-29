@@ -32,14 +32,15 @@ const body = JSON.stringify({
   },
 });
 
-function requireGate(evidence, key, now) {
+function requireGate(evidence, key, now, connectivityOnly) {
   const observed = Date.parse(evidence?.observedAt);
   const minima = { rpmRemaining: 1, tpmRemaining: inputBudget, rpdRemaining: attemptLimit };
   if (typeof key !== 'string' || !key.trim() || !Number.isFinite(now) || !Number.isFinite(observed) ||
       observed > now || now - observed > 15 * 60_000 ||
       evidence.model !== modelId || evidence.tier !== 'free' || evidence.billingLinked !== false ||
       typeof evidence.project !== 'string' || !evidence.project.trim() || evidence.project !== evidence.credentialProject ||
-      Object.entries(minima).some(([name, minimum]) => !Number.isSafeInteger(evidence[name]) || evidence[name] < minimum)) {
+      (!connectivityOnly && Object.entries(minima).some(([name, minimum]) =>
+        !Number.isSafeInteger(evidence[name]) || evidence[name] < minimum))) {
     throw new Error('Gemini zero-cost gate failed');
   }
 }
@@ -68,12 +69,12 @@ function validateResponse(result, entry) {
   return 'valid';
 }
 
-export async function runGeminiG0({ evidence, key, transport, clock = Date.now, elapsed = () => performance.now(), sleep = delay }) {
-  requireGate(evidence, key, clock());
+export async function runGeminiG0({ evidence, key, transport, clock = Date.now, elapsed = () => performance.now(), sleep = delay, connectivityOnly = false }) {
+  requireGate(evidence, key, clock(), connectivityOnly);
   // Start each request in its own minute-sized window.
   const attempts = [], directionCounts = {}, reasoningCounts = {};
   let nextStart = -Infinity;
-  for (let index = 0; index < attemptLimit; index++) {
+  for (let index = 0; index < (connectivityOnly ? 1 : attemptLimit); index++) {
     let remaining;
     while ((remaining = nextStart - elapsed()) > 0) await sleep(Math.ceil(remaining));
     const entry = { utc: new Date(clock()).toISOString(), model: modelId, status: null };
@@ -107,14 +108,17 @@ export async function runGeminiG0({ evidence, key, transport, clock = Date.now, 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const evidencePath = process.argv[2];
+    const mode = process.argv[3];
+    if (mode !== '--connectivity-only') throw new Error('Explicit connectivity-only mode required');
+    const connectivityOnly = true;
     const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
     const key = process.env.GEMINI_API_KEY;
-    requireGate(evidence, key, Date.now());
+    requireGate(evidence, key, Date.now(), connectivityOnly);
     // Preserve the marker even if the process dies or the provider returns an error.
     writeFileSync(evidencePath + '.attempted', '', { flag: 'wx', mode: 0o600 });
-    const report = await runGeminiG0({ evidence, key, transport: fetch });
+    const report = await runGeminiG0({ evidence, key, transport: fetch, connectivityOnly });
     console.log(JSON.stringify(report, null, 2));
-    if (report.valid !== attemptLimit) process.exitCode = 1;
+    if (report.valid !== 1) process.exitCode = 1;
   } catch {
     console.error('Gemini gate or one-run reservation failed.');
     process.exitCode = 1;

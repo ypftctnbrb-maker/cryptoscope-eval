@@ -1,4 +1,4 @@
-name: Bounded Gemini G0 qualification
+name: Gemini G0 A connectivity
 'on':
   workflow_dispatch:
     inputs:
@@ -13,19 +13,7 @@ name: Bounded Gemini G0 qualification
       observed_at:
         type: string
         required: true
-        description: UTC timestamp of project and quota checks (ISO 8601)
-      rpm_remaining:
-        type: number
-        required: true
-        description: Verified remaining requests this minute
-      tpm_remaining:
-        type: number
-        required: true
-        description: Verified remaining input tokens this minute
-      rpd_remaining:
-        type: number
-        required: true
-        description: Verified remaining requests today
+        description: UTC timestamp of free and unbilled project verification (ISO 8601)
 
 permissions:
   contents: read
@@ -44,7 +32,7 @@ jobs:
       github.run_attempt == 1 &&
       inputs.verified_free_and_unbilled
     runs-on: ubuntu-24.04
-    timeout-minutes: 13
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -53,27 +41,23 @@ jobs:
       - name: Verify reviewed harness and run offline tests
         run: |
           node --test test/gemini-g0.test.mjs
-          printf '%s  %s\n' 'ae9c90d1e86c5c566cf9ef04b2f17e9f67ee27e70dc05248a7519f9630dcad42' scripts/gemini-g0.mjs | sha256sum --check --strict
-      - name: Materialize non-secret quota evidence
+          printf '%s  %s\n' '453a2c236f6c5cd2e122d84815538f29d6847b0d6ef308f4742f6769213ba8e1' scripts/gemini-g0.mjs | sha256sum --check --strict
+      - name: Materialize non-secret project evidence
         env:
           G0_PROJECT: ${{ inputs.project }}
           G0_OBSERVED_AT: ${{ inputs.observed_at }}
-          G0_RPM: ${{ inputs.rpm_remaining }}
-          G0_TPM: ${{ inputs.tpm_remaining }}
-          G0_RPD: ${{ inputs.rpd_remaining }}
         run: |
           node --input-type=module <<'NODE'
           import { writeFileSync } from 'node:fs';
           import { join } from 'node:path';
-          const { G0_PROJECT, G0_OBSERVED_AT, G0_RPM, G0_TPM, G0_RPD, RUNNER_TEMP } = process.env;
+          const { G0_PROJECT, G0_OBSERVED_AT, RUNNER_TEMP } = process.env;
           const evidence = {
             model: 'gemini-2.5-flash-lite', tier: 'free', billingLinked: false,
             project: G0_PROJECT, credentialProject: G0_PROJECT, observedAt: G0_OBSERVED_AT,
-            rpmRemaining: Number(G0_RPM), tpmRemaining: Number(G0_TPM), rpdRemaining: Number(G0_RPD),
           };
           writeFileSync(join(RUNNER_TEMP, 'gemini-g0-evidence.json'), JSON.stringify(evidence), { flag: 'wx', mode: 0o600 });
           NODE
       - name: Run one bounded synthetic probe
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node scripts/gemini-g0.mjs "$RUNNER_TEMP/gemini-g0-evidence.json"
+        run: node scripts/gemini-g0.mjs "$RUNNER_TEMP/gemini-g0-evidence.json" --connectivity-only
