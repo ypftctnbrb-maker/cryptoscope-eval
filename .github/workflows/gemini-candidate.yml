@@ -6,6 +6,10 @@ name: Gemini G0 candidate connectivity
         type: boolean
         required: true
         description: Selected model free, no linked billing, key belongs to project
+      configured_secret_verified:
+        type: boolean
+        required: true
+        description: Owner independently verified the configured GEMINI_API_KEY belongs to the exact project entered below
       project:
         type: string
         required: true
@@ -46,6 +50,8 @@ jobs:
       github.event.repository.private == false &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
+      github.actor == 'ypftctnbrb-maker' &&
+      inputs.configured_secret_verified &&
       inputs.verified_free_and_unbilled
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -56,13 +62,14 @@ jobs:
           persist-credentials: false
       - name: Verify reviewed code and run offline tests
         run: |
-          printf '%s  %s\n' 'cdfd206fa0c282c1e330db9fd577cb8bfea1c86a807b2cf542df8ea084f359bd' scripts/gemini-g0.mjs | sha256sum --check --strict
-          printf '%s  %s\n' '2161bc1a4a66d8cba41b678adc8a92bfe773a51679ce741d89a7e411efecdcc1' scripts/gemini-models.mjs | sha256sum --check --strict
-          printf '%s  %s\n' '262caa313e3cf9d0e0f6bddfb82c8f7caafb94b2d166e59a27dac744e07279fd' scripts/g0-candidate.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '7dd7310c76869df03df80c22818ef2047577fb4af234577de1e9f60a0183d5a6' scripts/gemini-g0.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '78174eaf7fd35f2b3a2b75289b8b7ca5e34bfc118b9ded51b9f7fde39104495d' scripts/gemini-models.mjs | sha256sum --check --strict
+          printf '%s  %s\n' 'a99a21b8d3c08a6a8cbefa8cc2078f339660413ab6d8ba1adcc0d120d8431717' scripts/g0-candidate.mjs | sha256sum --check --strict
           node --test test/*.test.mjs
       - name: Send one synthetic request to selected model
         env:
           G0_VERIFIED: ${{ inputs.verified_free_and_unbilled }}
+          G0_SECRET_VERIFIED: ${{ inputs.configured_secret_verified }}
           G0_PROJECT: ${{ inputs.project }}
           G0_OBSERVED_AT: ${{ inputs.observed_at }}
           G0_MODEL: ${{ inputs.model }}

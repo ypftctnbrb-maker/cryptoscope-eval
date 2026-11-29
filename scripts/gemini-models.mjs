@@ -20,7 +20,7 @@ export async function httpError(response) {
 
 export async function listModels({ evidence, key, transport = fetch, clock = Date.now, now = clock() }) {
   const observed = Date.parse(evidence?.observedAt);
-  if (evidence?.verified !== true || !evidence.project?.trim() || !key?.trim() ||
+  if (evidence?.verified !== true || evidence.secretVerified !== true || !evidence.project?.trim() || !key?.trim() ||
       !Number.isFinite(now) || !Number.isFinite(observed) || observed > now || now - observed > 900_000) {
     throw new Error('Fresh free and unbilled project evidence required');
   }
@@ -67,7 +67,7 @@ export async function listModels({ evidence, key, transport = fetch, clock = Dat
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { G0_VERIFIED, G0_PROJECT, G0_OBSERVED_AT, GEMINI_API_KEY } = process.env;
-    const result = await listModels({ evidence: { verified: G0_VERIFIED === 'true',
+    const result = await listModels({ evidence: { verified: G0_VERIFIED === 'true', secretVerified: process.env.G0_SECRET_VERIFIED === 'true',
       project: G0_PROJECT, observedAt: G0_OBSERVED_AT }, key: GEMINI_API_KEY });
     console.log(JSON.stringify(result));
     if (result.outcome !== 'listed') process.exitCode = 1;

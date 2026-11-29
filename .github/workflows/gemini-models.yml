@@ -6,6 +6,10 @@ name: Gemini G0 model inventory
         type: boolean
         required: true
         description: Project is on Free tier with no linked billing, and the secret key belongs to that project
+      configured_secret_verified:
+        type: boolean
+        required: true
+        description: Owner independently verified the configured GEMINI_API_KEY belongs to the exact project entered below
       project:
         type: string
         required: true
@@ -30,6 +34,8 @@ jobs:
       github.event.repository.private == false &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
+      github.actor == 'ypftctnbrb-maker' &&
+      inputs.configured_secret_verified &&
       inputs.verified_free_and_unbilled
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -40,11 +46,12 @@ jobs:
           persist-credentials: false
       - name: Verify reviewed inventory script and run offline tests
         run: |
-          printf '%s  %s\n' '2161bc1a4a66d8cba41b678adc8a92bfe773a51679ce741d89a7e411efecdcc1' scripts/gemini-models.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '78174eaf7fd35f2b3a2b75289b8b7ca5e34bfc118b9ded51b9f7fde39104495d' scripts/gemini-models.mjs | sha256sum --check --strict
           node --test test/gemini-models.test.mjs
       - name: List model capabilities without calling generateContent
         env:
           G0_VERIFIED: ${{ inputs.verified_free_and_unbilled }}
+          G0_SECRET_VERIFIED: ${{ inputs.configured_secret_verified }}
           G0_PROJECT: ${{ inputs.project }}
           G0_OBSERVED_AT: ${{ inputs.observed_at }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

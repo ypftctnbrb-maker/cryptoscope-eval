@@ -43,3 +43,14 @@ Metadata is evidence of listed capability only. Verify project-specific
 model availability and remaining Free RPM, TPM and RPD independently before
 generation. Reviewed workflows require manual activation on the default
 branch and an accurate project attestation no older than 15 minutes.
+
+After review and manual activation, the owner independently checks that the
+configured repository secret belongs to the named project. Then the owner
+records actual UTC observation time, confirms Free tier and billing status,
+and enters the checked project and both attestations in the manual workflow.
+For connectivity, select exactly one verified model and enter its remaining
+RPM, TPM and RPD. Minimum reserves are 1 RPM, 3,072 TPM and 1 RPD.
+Thinking uses low for 3.8 Flash and minimal for 3.5 Flash-Lite. The harness
+limits prompt tokens to 2,048, visible plus thinking tokens to 1,024 and
+total tokens to 3,072. See [Gemini thinking levels](https://ai.google.dev/gemini-api/docs/thinking).
+The old 2.5 workflow is removed by this activation draft.

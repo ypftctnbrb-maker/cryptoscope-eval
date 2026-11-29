@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -45,15 +43,18 @@ function requireGate(evidence, key, now, connectivityOnly) {
   }
 }
 
-export function validateResponse(result, entry, expectedModel = modelId) {
+export function validateResponse(result, entry, expectedModel = modelId, outputBudget = outputLimit, allowThinking = false) {
   if (result.modelVersion !== expectedModel) return 'model-version';
   const usage = result.usageMetadata;
   if (!usage || !['promptTokenCount', 'candidatesTokenCount', 'totalTokenCount']
     .every(key => Number.isSafeInteger(usage[key]) && usage[key] >= 0)) return 'token-usage';
   const { promptTokenCount, candidatesTokenCount, totalTokenCount } = usage;
+  const thoughtsTokenCount = usage.thoughtsTokenCount === undefined ? 0 : usage.thoughtsTokenCount;
+  if (!Number.isSafeInteger(thoughtsTokenCount) || thoughtsTokenCount < 0) return 'token-usage';
   entry.tokens = { promptTokenCount, candidatesTokenCount, totalTokenCount };
-  if (promptTokenCount > inputBudget || candidatesTokenCount > outputLimit || totalTokenCount > inputBudget + outputLimit ||
-      totalTokenCount < promptTokenCount + candidatesTokenCount || (usage.thoughtsTokenCount ?? 0) !== 0) return 'token-budget';
+  if (allowThinking) entry.tokens.thoughtsTokenCount = thoughtsTokenCount;
+  if (promptTokenCount > inputBudget || candidatesTokenCount + thoughtsTokenCount > outputBudget || totalTokenCount > inputBudget + outputBudget ||
+      totalTokenCount < promptTokenCount + candidatesTokenCount + thoughtsTokenCount || (!allowThinking && thoughtsTokenCount !== 0)) return 'token-budget';
   const candidate = result.candidates?.[0];
   const parts = candidate?.content?.parts;
   if (result.candidates?.length !== 1 || candidate?.finishReason !== 'STOP' ||
@@ -105,22 +106,3 @@ export async function runGeminiG0({ evidence, key, transport, clock = Date.now, 
     latencyMs: { min: timings[0], p50: quantile(.5), p95: quantile(.95), max: timings.at(-1) } };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    const evidencePath = process.argv[2];
-    const mode = process.argv[3];
-    if (mode !== '--connectivity-only') throw new Error('Explicit connectivity-only mode required');
-    const connectivityOnly = true;
-    const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
-    const key = process.env.GEMINI_API_KEY;
-    requireGate(evidence, key, Date.now(), connectivityOnly);
-    // Preserve the marker even if the process dies or the provider returns an error.
-    writeFileSync(evidencePath + '.attempted', '', { flag: 'wx', mode: 0o600 });
-    const report = await runGeminiG0({ evidence, key, transport: fetch, connectivityOnly });
-    console.log(JSON.stringify(report, null, 2));
-    if (report.valid !== 1) process.exitCode = 1;
-  } catch {
-    console.error('Gemini gate or one-run reservation failed.');
-    process.exitCode = 1;
-  }
-}

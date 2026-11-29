@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { listModels } from '../scripts/gemini-models.mjs';
 
 const now = Date.parse('2026-11-29T05:00:00Z');
-const evidence = { verified: true, project: 'fixture', observedAt: new Date(now).toISOString() };
+const evidence = { verified: true, secretVerified: true, project: 'fixture', observedAt: new Date(now).toISOString() };
 const options = { evidence, key: 'fixture-key', clock: () => now };
 const model = (name, method = 'generateContent') => ({
   name: 'models/' + name, supportedGenerationMethods: [method],
