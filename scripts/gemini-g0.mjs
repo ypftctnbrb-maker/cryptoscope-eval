@@ -105,4 +105,3 @@ export async function runGeminiG0({ evidence, key, transport, clock = Date.now, 
     directionCounts, reasoningCounts,
     latencyMs: { min: timings[0], p50: quantile(.5), p95: quantile(.95), max: timings.at(-1) } };
 }
-

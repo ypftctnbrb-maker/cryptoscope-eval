@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
       - name: Verify reviewed code and run offline tests
         run: |
-          printf '%s  %s\n' '7dd7310c76869df03df80c22818ef2047577fb4af234577de1e9f60a0183d5a6' scripts/gemini-g0.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '6a22ef7d032aed2172d13b06ded01712e9090b307f90acdf87c107a063ff40b9' scripts/gemini-g0.mjs | sha256sum --check --strict
           printf '%s  %s\n' '78174eaf7fd35f2b3a2b75289b8b7ca5e34bfc118b9ded51b9f7fde39104495d' scripts/gemini-models.mjs | sha256sum --check --strict
           printf '%s  %s\n' 'a99a21b8d3c08a6a8cbefa8cc2078f339660413ab6d8ba1adcc0d120d8431717' scripts/g0-candidate.mjs | sha256sum --check --strict
           node --test test/*.test.mjs
