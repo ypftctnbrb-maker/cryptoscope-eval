@@ -1,0 +1,51 @@
+name: Gemini G0 model inventory
+'on':
+  workflow_dispatch:
+    inputs:
+      verified_free_and_unbilled:
+        type: boolean
+        required: true
+        description: Project is on Free tier with no linked billing, and the secret key belongs to that project
+      project:
+        type: string
+        required: true
+        description: Verified project identifier (not a secret)
+      observed_at:
+        type: string
+        required: true
+        description: UTC timestamp of free and unbilled project verification (ISO 8601)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-g0-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: >-
+      github.repository == 'ypftctnbrb-maker/cryptoscope-eval' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      inputs.verified_free_and_unbilled
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify reviewed inventory script and run offline tests
+        run: |
+          printf '%s  %s\n' '7595b0629cbce2c436f369e74b45d195b82be709648282284be7fcc0e1190f61' scripts/gemini-models.mjs | sha256sum --check --strict
+          node --test test/gemini-models.test.mjs
+      - name: List model capabilities without calling generateContent
+        env:
+          G0_VERIFIED: ${{ inputs.verified_free_and_unbilled }}
+          G0_PROJECT: ${{ inputs.project }}
+          G0_OBSERVED_AT: ${{ inputs.observed_at }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/gemini-models.mjs
