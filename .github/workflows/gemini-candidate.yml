@@ -1,0 +1,80 @@
+name: Gemini G0 candidate connectivity
+'on':
+  workflow_dispatch:
+    inputs:
+      verified_free_and_unbilled:
+        type: boolean
+        required: true
+        description: Selected model free, no linked billing, key belongs to project
+      configured_secret_verified:
+        type: boolean
+        required: true
+        description: Owner independently verified the configured GEMINI_API_KEY belongs to the exact project entered below
+      project:
+        type: string
+        required: true
+        description: Verified project identifier (not a secret)
+      observed_at:
+        type: string
+        required: true
+        description: UTC timestamp of free and unbilled project verification (ISO 8601)
+      model:
+        type: choice
+        required: true
+        options: [gemini-3.5-flash-lite, gemini-3.8-flash]
+      rpm:
+        type: string
+        required: true
+        description: Remaining RPM for selected model
+      tpm:
+        type: string
+        required: true
+        description: Remaining TPM for selected model
+      rpd:
+        type: string
+        required: true
+        description: Remaining RPD for selected model
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-g0-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: >-
+      github.repository == 'ypftctnbrb-maker/cryptoscope-eval' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.actor == 'ypftctnbrb-maker' &&
+      inputs.configured_secret_verified &&
+      inputs.verified_free_and_unbilled
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify reviewed code and run offline tests
+        run: |
+          printf '%s  %s\n' '6a22ef7d032aed2172d13b06ded01712e9090b307f90acdf87c107a063ff40b9' scripts/gemini-g0.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '78174eaf7fd35f2b3a2b75289b8b7ca5e34bfc118b9ded51b9f7fde39104495d' scripts/gemini-models.mjs | sha256sum --check --strict
+          printf '%s  %s\n' 'a99a21b8d3c08a6a8cbefa8cc2078f339660413ab6d8ba1adcc0d120d8431717' scripts/g0-candidate.mjs | sha256sum --check --strict
+          node --test test/*.test.mjs
+      - name: Send one synthetic request to selected model
+        env:
+          G0_VERIFIED: ${{ inputs.verified_free_and_unbilled }}
+          G0_SECRET_VERIFIED: ${{ inputs.configured_secret_verified }}
+          G0_PROJECT: ${{ inputs.project }}
+          G0_OBSERVED_AT: ${{ inputs.observed_at }}
+          G0_MODEL: ${{ inputs.model }}
+          G0_RPM: ${{ inputs.rpm }}
+          G0_TPM: ${{ inputs.tpm }}
+          G0_RPD: ${{ inputs.rpd }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/g0-candidate.mjs
