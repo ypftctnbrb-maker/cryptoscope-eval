@@ -41,7 +41,7 @@ jobs:
       - name: Verify reviewed harness and run offline tests
         run: |
           node --test test/gemini-g0.test.mjs
-          printf '%s  %s\n' '453a2c236f6c5cd2e122d84815538f29d6847b0d6ef308f4742f6769213ba8e1' scripts/gemini-g0.mjs | sha256sum --check --strict
+          printf '%s  %s\n' 'cdfd206fa0c282c1e330db9fd577cb8bfea1c86a807b2cf542df8ea084f359bd' scripts/gemini-g0.mjs | sha256sum --check --strict
       - name: Materialize non-secret project evidence
         env:
           G0_PROJECT: ${{ inputs.project }}

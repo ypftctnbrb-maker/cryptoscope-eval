@@ -4,7 +4,7 @@ import { listModels } from '../scripts/gemini-models.mjs';
 
 const now = Date.parse('2026-11-29T05:00:00Z');
 const evidence = { verified: true, project: 'fixture', observedAt: new Date(now).toISOString() };
-const options = { evidence, key: 'fixture-key', now };
+const options = { evidence, key: 'fixture-key', clock: () => now };
 const model = (name, method = 'generateContent') => ({
   name: 'models/' + name, supportedGenerationMethods: [method],
 });
@@ -21,7 +21,7 @@ test('follows encoded pagination, filters methods and reports absent legacy mode
   } });
   assert.equal(calls, 2);
   assert.deepEqual(result.models, ['gemini-3.5-flash-lite']);
-  assert.deepEqual(result.candidates, { 'gemini-2.5-flash-lite': false, 'gemini-3.5-flash-lite': true });
+  assert.deepEqual(result.candidates, { 'gemini-2.5-flash-lite': false, 'gemini-3.5-flash-lite': true, 'gemini-3.8-flash': false });
 });
 
 test('reports absent replacement and rejects stale evidence before transport', async () => {

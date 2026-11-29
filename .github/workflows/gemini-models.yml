@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - name: Verify reviewed inventory script and run offline tests
         run: |
-          printf '%s  %s\n' '7595b0629cbce2c436f369e74b45d195b82be709648282284be7fcc0e1190f61' scripts/gemini-models.mjs | sha256sum --check --strict
+          printf '%s  %s\n' '2161bc1a4a66d8cba41b678adc8a92bfe773a51679ce741d89a7e411efecdcc1' scripts/gemini-models.mjs | sha256sum --check --strict
           node --test test/gemini-models.test.mjs
       - name: List model capabilities without calling generateContent
         env:
